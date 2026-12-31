@@ -1,0 +1,43 @@
+{
+  "id": "P25",
+  "projeto": "QUIRON",
+  "estado": "candidato; não instalado",
+  "origem": "Inventário R3 v6, 31/12/2026",
+  "sha256_origem": "b0abf67089fa071c48a08ad8ab4320526a9ef0db5f72abbcadf15b0f18f1c263",
+  "arquivos_originais": [
+    {
+      "path": "quiron/__init__.py",
+      "sha256": "e71bcdfe06fad6729eab94c44797527dc02b4cfdc355ab1918dfcc42ae5d3690"
+    },
+    {
+      "path": "quiron/app.py",
+      "sha256": "5f5cb9898f7fed9892fd7120de54fc0814e1ed096223a21161a6c1f275046996"
+    },
+    {
+      "path": "quiron/core.py",
+      "sha256": "c09a82223fde25f48f8885684d2781f03bf43b83614488dfeb59fb3ee0af9f95"
+    },
+    {
+      "path": "requirements-tested.txt",
+      "sha256": "7dfa2656215348edb5e57a458afa6f288d08a76a9e3def9f1dd50a88ab324b76"
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "5f4570000567e8938ee06dc4a4054c21e16da65705c658b96a7e921ba55d928d"
+    },
+    {
+      "path": "tests/smoke_ui.py",
+      "sha256": "ac9d88a4fbba21de518858cf51f1cc676fbc9f24b27bd6104a66885576ddc636"
+    },
+    {
+      "path": "tests/test_core.py",
+      "sha256": "fc24c67fbaab969454ed040ad89540bcce1f61b09ee24c95bc172441666d7eda"
+    },
+    {
+      "path": "tests/test_remediation_r011.py",
+      "sha256": "74d60b28d955cff9c1616bb050098d102301c8a6186d7f456378deb85167e81f"
+    }
+  ],
+  "excluidos_total": 26,
+  "limites": []
+}
