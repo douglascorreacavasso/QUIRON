@@ -29,3 +29,18 @@ Arquivo ZIP candidato original verificado por SHA256; seleção não destrutiva 
 ## Publicação e dependências
 
 Esta seleção preserva apenas fontes textuais próprias revisadas, testes e fixtures sintéticas identificadas. Exclui executáveis, imagens, dados privados, capturas, provas locais, backups e fornecedores com aprovação pública pendente. Não equivale ao pacote executável completo; executar apenas em ambiente de desenvolvimento auditado. Nenhuma nova suíte foi executada nesta triagem.
+
+## R02 — agenda consultiva de revisão espaçada
+A terceira bancada agora permite consultar a agenda e selecionar uma proposta explicitamente,
+sem emitir tarefa nem avançar o relógio do perfil. Tarefas pendentes têm precedência,
+seguidas de remediação, revisão elegível vencida e próxima revisão prevista. Uma
+competência dependente volta a exigir o primeiro pré-requisito não demonstrado de toda
+a cadeia (mesmo quando um intermediário ainda conserva evidência histórica).
+A API local `Lab.review_agenda(profile, day)` produz estados e proposta em transação
+somente leitura, sem identificadores, respostas ou texto de exercícios; seu recibo SHA-256
+verifica integridade do agregado, não certifica validade pedagógica.
+A agenda usa exclusivamente perfis e datas simulados, não infere aptidão, diagnóstico,
+eficácia ou autorização de transferência externa.
+
+Validação: `python -m unittest discover -s tests -q`. Para testar a interface sem abrir janela:
+`python -m tests.smoke_agenda_r02` (ou `PYTHONPATH=. python tests/smoke_agenda_r02.py`).
