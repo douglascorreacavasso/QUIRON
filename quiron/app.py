@@ -52,16 +52,13 @@ class App(QMainWindow):
         if selected:
             i=self.profiles.findData(selected)
             if i>=0:self.profiles.setCurrentIndex(i)
-    def clear_task(self):
-        self.ticket=None;self.kind.setText("Aguardando tarefa.");self.prompt.setText("Escolha uma competencia e inicie.")
-        self.help.clear();self.response.clear();self.objective.clear();self.compare.clear()
     def create(self):
-        self.profile=self.lab.create(self.policy.currentData(),self.consent.isChecked());self.clear_task();self.reload_profiles();self.refresh()
+        self.profile=self.lab.create(self.policy.currentData(),self.consent.isChecked());self.ticket=None;self.reload_profiles();self.refresh()
     def open(self):
-        self.profile=self.profiles.currentData();self.require_profile();self.clear_task();self.refresh()
+        self.profile=self.profiles.currentData();self.require_profile();self.ticket=None;self.refresh()
     def revoke(self):
         if QMessageBox.question(self,"Revogar","Revogar consentimento deste perfil fictício?")!=QMessageBox.StandardButton.Yes:return
-        self.lab.revoke(self.require_profile());self.profile=None;self.clear_task();self.reload_profiles();self.metrics.clear();self.status.setText("Consentimento revogado; acesso bloqueado.")
+        self.lab.revoke(self.require_profile());self.profile=None;self.ticket=None;self.reload_profiles();self.metrics.clear();self.status.setText("Consentimento revogado; acesso bloqueado.")
     def plan(self):
         p=self.require_profile();s=self.lab.select(p,self.comp.currentData(),self.day.text());self.objective.setPlainText("Objetivo: "+COMP[s["competence"]]["title"]+"\nPróxima etapa: "+label(s["action"])+"\n"+s["reason"]);self.status.setText("Plano calculado a partir de evidência registrada.");return s
     def prereq(self):
@@ -98,14 +95,8 @@ class App(QMainWindow):
         if f:
             path=Path(f)
             if path.exists():raise ValueError("Escolha nome novo; não sobrescreve")
-            with path.open("x",encoding="utf-8") as out:out.write(json.dumps(self.lab.aggregate(p),ensure_ascii=False,indent=2))
-            self.status.setText("Agregado local exportado; sem transferência externa.")
+            path.write_text(json.dumps(self.lab.aggregate(p),ensure_ascii=False,indent=2),encoding="utf-8");self.status.setText("Agregado local exportado; sem transferência externa.")
 def main():
-    import argparse
-    parser=argparse.ArgumentParser(description="QUIRON P25 - laboratorio sintetico")
-    parser.add_argument("--version",action="version",version="QUIRON 0.1.1 candidato")
-    parser.add_argument("--profile",type=Path,default=BASE/"dados-r011-candidate"/"lab.sqlite",help="banco sintetico explicito")
-    args=parser.parse_args()
-    app=QApplication([sys.argv[0]]);app.setApplicationName("QUÍRON");w=App(Lab(args.profile));w.show();return app.exec()
+    app=QApplication(sys.argv);app.setApplicationName("QUÍRON");w=App(Lab(BASE/"dados"/"lab.sqlite"));w.show();return app.exec()
 if __name__=="__main__":raise SystemExit(main())
 

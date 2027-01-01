@@ -66,7 +66,7 @@ class Lab:
     def tx(self,write=True):
         c=sqlite3.connect(self.path,timeout=5,isolation_level=None);c.row_factory=sqlite3.Row
         c.execute("PRAGMA foreign_keys=ON")
-        c.execute("BEGIN IMMEDIATE" if write else "BEGIN")
+        if write:c.execute("BEGIN IMMEDIATE")
         try:
             yield c
             if c.in_transaction:c.commit()
@@ -93,36 +93,27 @@ class Lab:
     def progress(self,db,p,c,today=None):
         rows=self.rows(db,p,c)
         train=[r for r in rows if r["role"]=="train"];good=[r for r in train if r["correct"] and not r["assisted"]]
-        failed=[i for i,r in enumerate(rows) if r["role"] in ("retention","transfer") and not r["correct"]]
-        remediation_pending=bool(failed and not any(r["role"]=="train" and r["correct"] and not r["assisted"] for r in rows[failed[-1]+1:]))
-        ready=len(good)>=2 and bool(train) and train[-1]["correct"] and not train[-1]["assisted"] and not remediation_pending
+        ready=len(good)>=2 and bool(train) and train[-1]["correct"] and not train[-1]["assisted"]
         retained=[r for r in rows if r["role"]=="retention"];trans=[r for r in rows if r["role"]=="transfer"];baseline=[r for r in rows if r["role"]=="baseline"]
         scheduled=db.execute("SELECT level,due FROM review WHERE profile=? AND comp=?",(p,c)).fetchone()
         latest_ret=bool(retained and retained[-1]["correct"] and not retained[-1]["assisted"])
         latest_transfer=bool(trans and trans[-1]["correct"] and not trans[-1]["assisted"])
-        return {"competence":c,"trainAttempts":len(train),"trainUnaidedCorrect":len(good),"trainAssisted":sum(r["assisted"] for r in train),"baselineAttempts":len(baseline),"baselineCorrect":sum(r["correct"] for r in baseline),"retentionAttempts":len(retained),"retentionCorrect":sum(r["correct"] for r in retained),"transferAttempts":len(trans),"transferCorrect":sum(r["correct"] for r in trans),"ready":bool(ready),"remediationPending":remediation_pending,"retainedObserved":latest_ret,"transferObserved":latest_transfer,"labCriterion":bool(ready and latest_ret and latest_transfer),"nextReview":scheduled["due"] if scheduled else None,"reviewLevel":scheduled["level"] if scheduled else None,"lastTrain":dict(train[-1]) if train else None}
+        return {"competence":c,"trainAttempts":len(train),"trainUnaidedCorrect":len(good),"trainAssisted":sum(r["assisted"] for r in train),"baselineAttempts":len(baseline),"baselineCorrect":sum(r["correct"] for r in baseline),"retentionAttempts":len(retained),"retentionCorrect":sum(r["correct"] for r in retained),"transferAttempts":len(trans),"transferCorrect":sum(r["correct"] for r in trans),"ready":bool(ready),"retainedObserved":latest_ret,"transferObserved":latest_transfer,"labCriterion":bool(ready and latest_ret and latest_transfer),"nextReview":scheduled["due"] if scheduled else None,"reviewLevel":scheduled["level"] if scheduled else None,"lastTrain":dict(train[-1]) if train else None}
     def status(self,p):
         with self.tx(False) as db:self.active(db,p);return [self.progress(db,p,c) for c in COMP]
     def select(self,p,c,day):
         t=dateval(day)
         require(c in COMP,"Competência inválida")
         with self.tx(False) as db:
-            profile=self.active(db,p)
-            last=db.execute("SELECT day FROM ticket WHERE profile=? ORDER BY rowid DESC LIMIT 1",(p,)).fetchone()
-            require(not last or t>=dateval(last["day"]),"Relogio sintetico retrocedeu")
-            opened=db.execute("SELECT * FROM ticket WHERE profile=? AND status='open'",(p,)).fetchone()
-            if opened:
-                require(opened["comp"]==c and opened["day"]==day,"Existe tarefa pendente; corrija antes de trocar")
-                return {"action":opened["role"],"competence":c,"strategy":opened["strategy"],"reason":"Retomar tarefa pendente; nenhum item adicional emitido."}
-            return self._select(db,p,c,t,profile["policy"])
+            profile=self.active(db,p);return self._select(db,p,c,t,profile["policy"])
     def _select(self,db,p,c,t,policy):
         pre=COMP[c]["pre"]
         if pre and not self.progress(db,p,pre)["ready"]:return {"action":"prerequisite","competence":pre,"reason":"Pré-requisito com treino insuficiente; não inferir capacidade."}
         rows=self.rows(db,p,c);st=self.progress(db,p,c)
         if rows and t<dateval(rows[-1]["day"]):raise ValueError("Relógio sintético retrocedeu")
         if not st["baselineAttempts"]:return {"action":"baseline","competence":c,"strategy":"assessment","reason":"Sem evidência inicial; medir separadamente."}
-        if st["ready"] and not st["remediationPending"] and st["nextReview"] and t>=dateval(st["nextReview"]):return {"action":"retention","competence":c,"strategy":"recall","reason":"Revisão espaçada vencida; recuperação sem dicas."}
-        if st["remediationPending"]:
+        if st["ready"] and st["nextReview"] and t>=dateval(st["nextReview"]):return {"action":"retention","competence":c,"strategy":"recall","reason":"Revisão espaçada vencida; recuperação sem dicas."}
+        if rows and rows[-1]["role"] in ("transfer","retention") and not rows[-1]["correct"]:
             return {"action":"train","competence":c,"strategy":"worked" if policy=="adaptive" else "practice","reason":"Avaliação independente falhou; retomar treino antes da nova prova."}
         if st["ready"] and not st["transferObserved"]:return {"action":"transfer","competence":c,"strategy":"assessment","reason":"Tarefa inédita e sem auxílio; não contar como treino."}
         last=st["lastTrain"]
