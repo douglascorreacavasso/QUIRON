@@ -6,7 +6,7 @@ from PyQt6.QtGui import QIcon,QFont,QFontDatabase
 from PyQt6.QtWidgets import (QApplication,QMainWindow,QWidget,QVBoxLayout,QHBoxLayout,QFormLayout,QLabel,QPushButton,QComboBox,QCheckBox,QTabWidget,QLineEdit,QListWidget,QTextEdit,QMessageBox,QFileDialog)
 from .core import Lab,COMP,compare_synthetic
 BASE=Path(__file__).resolve().parents[1]
-LABELS={"baseline":"Avaliação inicial","train":"Treino","retention":"Retenção","transfer":"Transferência","prerequisite":"Pré-requisito","assessment":"Avaliação sem auxílio","worked":"Exemplo resolvido","practice":"Prática","explanation":"Explicação","recall":"Recuperação sem dicas","adaptive":"adaptativa","fixed":"fixa"}
+LABELS={"resume":"Retomar tarefa pendente","baseline":"Avaliação inicial","train":"Treino","retention":"Retenção","transfer":"Transferência","prerequisite":"Pré-requisito","assessment":"Avaliação sem auxílio","worked":"Exemplo resolvido","practice":"Prática","explanation":"Explicação","recall":"Recuperação sem dicas","adaptive":"adaptativa","fixed":"fixa"}
 def label(x):return LABELS.get(x,x)
 STYLE="""QWidget{background:#091824;color:#e8f5fa;font-family:'Segoe UI';font-size:14px} QTabWidget::pane{border:1px solid #345566;border-radius:12px;background:#102431} QTabBar::tab{background:#122b38;padding:12px 22px;border:1px solid #345566;border-radius:10px} QTabBar::tab:selected{color:#49d7ed;border-color:#49d7ed} QPushButton{background:#173d49;border:1px solid #49d7ed;border-radius:8px;padding:9px;color:#e8f5fa} QPushButton:hover{background:#1c5262} QLineEdit,QTextEdit,QListWidget,QComboBox{background:#102431;border:1px solid #345566;border-radius:8px;padding:8px} QLabel#heading{color:#49d7ed;font-size:28px;font-weight:700} QLabel#status{color:#9edbea} QLabel#prompt{font-size:20px;color:#d5fbff}"""
 def init_font():
@@ -42,6 +42,8 @@ class App(QMainWindow):
         w=QWidget();v=QVBoxLayout(w);self.kind=QLabel("Aguardando tarefa.");v.addWidget(self.kind);self.prompt=QLabel("Escolha uma competência e inicie.");self.prompt.setObjectName("prompt");self.prompt.setWordWrap(True);v.addWidget(self.prompt,1);self.help=QTextEdit();self.help.setReadOnly(True);v.addWidget(self.help,1);self.button("Demonstração / explicação (somente treino)",self.hint,v)
         self.response=QLineEdit();self.response.setPlaceholderText("Resposta inteira; sem dados pessoais");v.addWidget(self.response);self.button("Corrigir e registrar evidência",self.answer,v);self.tabs.addTab(w,"02  Lição e exercício")
         w=QWidget();v=QVBoxLayout(w);self.metrics=QListWidget();self.metrics.setWordWrap(True);v.addWidget(self.metrics,1);row=QHBoxLayout();self.button("Consultar desempenho por competência",self.refresh,row);self.button("Ir à próxima revisão",self.review,row);self.button("Nova tarefa / transferência",self.issue,row);v.addLayout(row)
+        self.agenda_text=QLabel("Agenda simulada: consulte as revisões antes de selecionar a próxima.");self.agenda_text.setWordWrap(True);v.addWidget(self.agenda_text)
+        agenda_row=QHBoxLayout();self.button("Consultar agenda",self.show_agenda,agenda_row);self.button("Selecionar próxima revisão",self.select_agenda,agenda_row);v.addLayout(agenda_row)
         self.compare=QTextEdit();self.compare.setReadOnly(True);v.addWidget(self.compare,1);row=QHBoxLayout();self.button("Comparar políticas em fixture",self.compare_policies,row);self.button("Exportar agregados fictícios",self.export_summary,row);v.addLayout(row);self.tabs.addTab(w,"03  Feedback e revisão")
     def require_profile(self):
         if self.profile is None:raise ValueError("Abra um perfil fictício")
@@ -53,6 +55,7 @@ class App(QMainWindow):
             i=self.profiles.findData(selected)
             if i>=0:self.profiles.setCurrentIndex(i)
     def clear_task(self):
+        self.agenda_text.setText("Agenda simulada: consulte o perfil atual.")
         self.ticket=None;self.kind.setText("Aguardando tarefa.");self.prompt.setText("Escolha uma competencia e inicie.")
         self.help.clear();self.response.clear();self.objective.clear();self.compare.clear()
     def create(self):
@@ -70,7 +73,7 @@ class App(QMainWindow):
         self.comp.setCurrentIndex(self.comp.findData(s["competence"]));self.plan()
     def issue(self):
         p=self.require_profile();self.ticket=self.lab.issue(p,self.comp.currentData(),self.day.text());t=self.ticket
-        self.kind.setText(label(t["role"])+" · "+label(t["strategy"])+" · "+COMP[t["comp"]]["title"]);self.prompt.setText(t["prompt"]);self.help.clear();self.response.clear();self.tabs.setCurrentIndex(1);self.status.setText("Tarefa inédita de laboratório; resposta não revelada.")
+        self.agenda_text.setText("Agenda simulada: consulte novamente após a tarefa.");self.kind.setText(label(t["role"])+" · "+label(t["strategy"])+" · "+COMP[t["comp"]]["title"]);self.prompt.setText(t["prompt"]);self.help.clear();self.response.clear();self.tabs.setCurrentIndex(1);self.status.setText("Tarefa inédita de laboratório; resposta não revelada.")
     def hint(self):
         if self.ticket is None:raise ValueError("Inicie uma tarefa")
         self.help.setPlainText(self.lab.hint(self.require_profile(),self.ticket["id"]));self.status.setText("Dica registrada: acerto assistido não conta como independente.")
@@ -80,14 +83,29 @@ class App(QMainWindow):
         except Exception:raise ValueError("Forneça somente número inteiro")
         r=self.lab.answer(self.require_profile(),self.ticket["id"],a);self.ticket=None;self.help.setPlainText(r["feedback"]+"\n"+r["explanation"]);self.refresh();self.status.setText(r["feedback"])
     def refresh(self):
-        p=self.require_profile();rows=self.lab.status(p);self.metrics.clear()
+        p=self.require_profile();rows=self.lab.status(p);self.metrics.clear();self.agenda_text.setText("Agenda simulada: consulte o perfil atual.")
         for r in rows:
             self.metrics.addItem(f'{COMP[r["competence"]]["title"]}: treino {r["trainUnaidedCorrect"]}/{r["trainAttempts"]} sem ajuda | avaliação {r["baselineCorrect"]}/{r["baselineAttempts"]} | retenção {r["retentionCorrect"]}/{r["retentionAttempts"]} | transferência {r["transferCorrect"]}/{r["transferAttempts"]} | próxima: {r["nextReview"] or "ausência de evidência"} | critério laboratorial: '+("observado" if r["labCriterion"] else "não demonstrado"))
         self.status.setText("Métricas de laboratório; não inferem aptidão geral.")
     def review(self):
         p=self.require_profile();r=next(v for v in self.lab.status(p) if v["competence"]==self.comp.currentData())
         if not r["nextReview"]:raise ValueError("Sem revisão agendada; obtenha evidência de treino")
-        self.day.setText(max(self.day.text(),r["nextReview"]));self.plan()
+        proposed=max(self.day.text(),r["nextReview"])
+        self.lab.select(p,self.comp.currentData(),proposed) # validate before touching form
+        self.day.setText(proposed);self.plan()
+    def show_agenda(self):
+        a=self.lab.review_agenda(self.require_profile(),self.day.text())
+        labels={"due":"vence hoje","overdue":"atrasada","future":"agendada","remediation":"retomar treino","blocked_prerequisite":"prerequisito pendente","no_schedule":"não agendada"}
+        lines=[f'{COMP[r["competence"]]["title"]}: {labels[r["state"]]} · {r["nextReview"] or "sem data"}' for r in a["items"]]
+        rec=a["recommendation"]
+        if rec:lines.append(f'Proposta: {COMP[rec["competence"]]["title"]} · {label(rec["action"])} · {rec["day"]}')
+        self.agenda_text.setText(" | ".join(lines));self.status.setText("Agenda consultiva; nenhuma tarefa ou data alterada.");return a
+    def select_agenda(self):
+        a=self.show_agenda();rec=a["recommendation"]
+        if rec is None:raise ValueError("Nenhuma revisão elegível. Obtenha evidência de treino.")
+        self.lab.select(self.require_profile(),rec["competence"],rec["day"])
+        self.comp.setCurrentIndex(self.comp.findData(rec["competence"]));self.day.setText(rec["day"]);self.plan()
+        self.status.setText("Proposta selecionada na bancada; inicie a tarefa explicitamente.")
     def compare_policies(self):
         with tempfile.TemporaryDirectory() as d:r=compare_synthetic(Lab(Path(d)/"fixture.sqlite"))
         a=r["result"]["adaptive"]["trace"];b=r["result"]["fixed"]["trace"]
@@ -103,7 +121,7 @@ class App(QMainWindow):
 def main():
     import argparse
     parser=argparse.ArgumentParser(description="QUIRON P25 - laboratorio sintetico")
-    parser.add_argument("--version",action="version",version="QUIRON 0.1.1 candidato")
+    parser.add_argument("--version",action="version",version="QUIRON 0.2.0 candidato")
     parser.add_argument("--profile",type=Path,default=BASE/"dados-r011-candidate"/"lab.sqlite",help="banco sintetico explicito")
     args=parser.parse_args()
     app=QApplication([sys.argv[0]]);app.setApplicationName("QUÍRON");w=App(Lab(args.profile));w.show();return app.exec()

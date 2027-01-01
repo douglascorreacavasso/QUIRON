@@ -116,8 +116,13 @@ class Lab:
                 return {"action":opened["role"],"competence":c,"strategy":opened["strategy"],"reason":"Retomar tarefa pendente; nenhum item adicional emitido."}
             return self._select(db,p,c,t,profile["policy"])
     def _select(self,db,p,c,t,policy):
-        pre=COMP[c]["pre"]
-        if pre and not self.progress(db,p,pre)["ready"]:return {"action":"prerequisite","competence":pre,"reason":"Pré-requisito com treino insuficiente; não inferir capacidade."}
+        # Walk the complete prerequisite chain: an earlier skill can lose
+        # readiness after failed retention even when its child is still ready.
+        pre=COMP[c]["pre"];unready=None
+        while pre is not None:
+            if not self.progress(db,p,pre)["ready"]:unready=pre
+            pre=COMP[pre]["pre"]
+        if unready:return {"action":"prerequisite","competence":unready,"reason":"Pré-requisito da cadeia com treino insuficiente; não inferir capacidade."}
         rows=self.rows(db,p,c);st=self.progress(db,p,c)
         if rows and t<dateval(rows[-1]["day"]):raise ValueError("Relógio sintético retrocedeu")
         if not st["baselineAttempts"]:return {"action":"baseline","competence":c,"strategy":"assessment","reason":"Sem evidência inicial; medir separadamente."}
@@ -168,6 +173,58 @@ class Lab:
                 prev=db.execute("SELECT level FROM review WHERE profile=? AND comp=?",(p,c)).fetchone();level=min((prev["level"] if prev else 0)+1,len(INTERVAL)-1) if good and not r["assisted"] else 0
                 db.execute("INSERT INTO review VALUES(?,?,?,?) ON CONFLICT(profile,comp) DO UPDATE SET level=excluded.level,due=excluded.due",(p,c,level,(t+timedelta(days=INTERVAL[level])).isoformat()))
             return {"correct":bool(good),"role":r["role"],"assisted":bool(r["assisted"]),"explanation":r["explanation"],"feedback":"Correto." if good else "Resposta esperada: "+str(r["answer"])+". Revise o exemplo; o próximo item será diferente.","status":self.progress(db,p,c)}
+    def review_agenda(self,p,day):
+        """Snapshot read-only of the simulated spaced-review agenda.
+        Historical laboratory evidence never becomes a diagnosis; overdue
+        status is separate. Neither issuing nor advancing the clock occurs.
+        """
+        today=dateval(day)
+        with self.tx(False) as db:
+            prof=self.active(db,p)
+            last=db.execute("SELECT day FROM ticket WHERE profile=? ORDER BY rowid DESC LIMIT 1",(p,)).fetchone()
+            require(not last or today>=dateval(last["day"]),"Relogio sintetico retrocedeu")
+            pending=db.execute("SELECT comp,day,role,strategy FROM ticket WHERE profile=? AND status='open'",(p,)).fetchone()
+            items=[];remediation=[];due=[];future=[];blocked=[]
+            for comp in COMP:
+                st=self.progress(db,p,comp)
+                plan=self._select(db,p,comp,today,prof["policy"])
+                d=dateval(st["nextReview"]) if st["nextReview"] else None
+                delta=(d-today).days if d else None
+                blocker=plan["competence"] if plan["action"]=="prerequisite" else None
+                if blocker:
+                    state="blocked_prerequisite"
+                    if d is not None and delta<=0:blocked.append((d,comp,blocker))
+                elif st["remediationPending"]:
+                    state="remediation";remediation.append(comp)
+                elif d is None:state="no_schedule"
+                elif delta<0:
+                    state="overdue"
+                    if plan["action"]=="retention":due.append((d,comp))
+                elif delta==0:
+                    state="due"
+                    if plan["action"]=="retention":due.append((d,comp))
+                else:
+                    state="future"
+                    if st["ready"]:future.append((d,comp))
+                items.append({"competence":comp,"state":state,"nextReview":st["nextReview"],"daysUntilReview":delta,"blockedBy":blocker,"historicalLabCriterion":st["labCriterion"],"nextPlannedAction":plan["action"]})
+            recommendation=None
+            if pending:
+                recommendation={"action":"resume","competence":pending["comp"],"day":pending["day"],"role":pending["role"],"reason":"pending_ticket"}
+            elif remediation:
+                c=remediation[0];recommendation={"action":"train","competence":c,"day":day,"reason":"remediation_before_evidence"}
+            elif due:
+                d,c=min(due);recommendation={"action":"retention","competence":c,"day":day,"reason":"oldest_due_review"}
+            elif blocked:
+                _,_,c=min(blocked)
+                # The selected prerequisite may itself need evaluation before
+                # the intended review. Return its actual planned action.
+                action=self._select(db,p,c,today,prof["policy"])["action"]
+                recommendation={"action":action,"competence":c,"day":day,"reason":"prerequisite_before_review"}
+            elif future:
+                d,c=min(future)
+                recommendation={"action":"retention","competence":c,"day":d.isoformat(),"reason":"next_simulated_review"}
+            body={"schema":"quiron.synthetic-review-agenda/1","asOf":day,"synthetic":True,"diagnostic":False,"transferAuthorized":False,"items":items,"recommendation":recommendation,"readOnly":True}
+            return {**body,"receiptSha256":hashof(body)}
     def aggregate(self,p):
         rows=self.status(p);return {"schema":"quiron.synthetic-summary/1","synthetic":True,"diagnostic":False,"transferAuthorized":False,"competences":[{k:v for k,v in r.items() if k!="lastTrain"} for r in rows]}
 def fixture_answer(dbfile,ticket):
