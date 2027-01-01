@@ -1,31 +1,20 @@
-# QUÍRON
+# QUÍRON 0.1.0 — Laboratório de ensino adaptativo
+P25 da primeira leva, programa/motor reutilizável de seleção pedagógica baseada em evidência. Desktop nativo Python/PyQt6, ícone CROMAVÉU original. Esta versão opera **somente com perfis fictícios de laboratório**, sem diagnóstico, sem dados de pessoas reais ou menores, e sem transmissão externa.
 
-**Projeto independente — candidato de desenvolvimento (P25). Não instalado, não homologado como produto final.**
+![Ícone P25](assets/P25-ICON.png)
 
-## Escopo funcional e arquitetura
+## Abrir
+Executar ABRIR-QUIRON.bat com Python 3.10+ e PyQt6 instalado. Verificado no Windows Python 3.14 / Qt 6.10.0. Para outro ambiente, instale dependência após revisão de licença; PyQt6 exige análise GPL/comercial para distribuição. Não instala automaticamente.
 
-Natureza: Laboratório de ensino adaptativo; componente reutilizável.
+## Três mesas
+1. Objetivo e lacunas: criar perfil LAB sem nome pessoal, confirmar consentimento exclusivamente fictício, escolher política adaptativa ou fixa, selecionar competência e data simulada. Ver pré-requisitos e avaliação inicial.
+2. Lição e exercício: item inédito; demonstração ou explicação somente no treino. Corrigir resposta inteira, registrar tentativa e se houve auxílio. Sem revelar resposta antes da avaliação. Dois acertos de treino independentes distintos e último treino correto são condição laboratorial de prontidão, não certificação.
+3. Feedback e revisão: métricas separadas de avaliação, treino, retenção e transferência. Revisões 1/3/7/14/30 dias simulados; falha retorna ao treino e intervalo mínimo. Transferência em contexto distinto e sem dica; ausência de prova mantém critério não demonstrado. Comparação fixa/adaptativa usa as mesmas respostas previamente roteirizadas, não evidencia eficácia pedagógica.
 
-Design e fluxo: Objetivo de aprendizagem, perfil de lacunas, apresentação de demonstração/explicação/exercício, correção e revisão espaçada; painel resultado por competência e não exposição de dados pessoais.
+## Escopo e limites
+Implementadas 3 competências de aritmética (valor posicional, adição e proporções), 4 modalidades de evidência, banco local SQLite transacional, seleção explicável por regras, retenção por datas simuladas, consentimento e revogação, exportação de agregados sem identificador. Não é um avaliador de aptidão, inteligência ou condição clínica; não há usuários reais, tratamento, crianças, adaptação neural, rede, dados sensíveis ou diagnóstico. Não chama MNEMOS, CAIN, METACOG, OTA, RIP ou PROFDIGITAL: contratos futuros separados. Não é homologação de eficácia nem distribuição pública; instalador e licenças não finalizados.
 
-Arquitetura de código e contratos: quiron/{learner_state,lesson_strategy,exercise,feedback,schedule,assessment,transfer}. Separar métricas de treino e teste; adapta estratégia com provas.
+QA: `python -m unittest discover -s tests -p "test_*.py" -v`; `python -c "import runpy;runpy.run_path('tests/smoke_ui.py',run_name='__main__')"`. Provas de três telas desktop Windows com janela não exibida e dados fictícios. A pasta dados/ nasce apenas ao abrir, fora do Git. Código não publicado.
 
-Motores, reuso e integrações: MNEMOS, OTA, RIP Modo Aula, Fábrica de Metacognição, CAIN, PROFDIGITAL.
+[Arquitetura](documentos/ARQUITETURA.md) · [QA](documentos/HOMOLOGACAO.md) · [Referências](documentos/APRENDIZADO.md)
 
-Etapas/dependências de execução futura: Exercício simples > estratégia comparativa > feedback > transferência em tarefa nova > integração de aula.
-
-Testes e critério de aceite: Validação com dados fictícios, erro corrigido, exercício inédito, retenção e adaptação, privacidade e ausência de afirmação de capacidade sem avaliação.
-
-Vistas propostas: P25-T01 Objetivo e lacunas  |  P25-T02 Lição e exercício  |  P25-T03 Feedback & revisão  |  Índice
-
-## Evidência anterior e limites
-
-Inventário R3 v6, 31/12/2026: 0.1.1: 31 testes; 26 rollback; launcher verificado, 3 telas base
-
-Sintetico pedagogico, sem diagnostico/eficacia/menores/dados reais.
-
-Arquivo ZIP candidato original verificado por SHA256; seleção não destrutiva de texto..
-
-## Publicação e dependências
-
-Esta seleção preserva apenas fontes textuais próprias revisadas, testes e fixtures sintéticas identificadas. Exclui executáveis, imagens, dados privados, capturas, provas locais, backups e fornecedores com aprovação pública pendente. Não equivale ao pacote executável completo; executar apenas em ambiente de desenvolvimento auditado. Nenhuma nova suíte foi executada nesta triagem.
